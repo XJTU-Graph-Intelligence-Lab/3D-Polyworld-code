@@ -1,0 +1,181 @@
+annotation: |
+  V3 SIMPLE CHANGE:
+  1. roof branch is fully replaced by the frozen roof_prior teacher
+  2. roof_prior itself provides roof detection + roof topology
+  3. only foot branch keeps feature-backbone / coord-backbone split
+  4. stregthen match_loss
+  5. +底部聚合,transform增强，img归一化bug修复,rfgnn归一化bug修复
+
+data:
+  train:
+  # train_data: "./datasets/bonai/coco/bonai_train_annotation_512_final.json"
+  # val_data: "./datasets/bonai/coco/bonai_test_annotation_512_final.json"
+    annotation_name: "./datasets/bonai/coco/bonai_train_annotation_512_final_simplified_angle160.json"
+    img_size: 512
+    cache_path: "./datasets/bonai"
+    max_corner_points: 320
+    dilation_kernel: 5
+    transform: True
+    exclude:
+    shuffle: True
+  val:
+    annotation_name: "./datasets/bonai/coco/bonai_test_annotation_512_final_simplified_angle160.json"
+    img_size: 512
+    cache_path: "./datasets/bonai"
+    max_corner_points: 320
+    dilation_kernel: 5
+    transform: False
+    exclude:
+    shuffle: False
+  batch_size: 2
+
+model:
+  load_pretrained: False
+  # pretrained_model_path: "./datasets/bonai"
+  nms: 320
+  nms2: 1000
+  sorted_nms_graph: 15
+  sinkhorn_iterations: 100
+  roof_feature_backbone:
+    sam_version: "vit_b_on_sam_road"
+    is_load_pretrained: True
+    pretrained_model_path: "./checkpoints/roof_detector.pth"
+    freeze_encoder: False
+    freeze_all: False
+  foot_feature_backbone:
+    sam_version: "vit_b_on_sam_road"
+    is_load_pretrained: True
+    pretrained_model_path: "./checkpoints/footprint_detector.pth"
+    freeze_encoder: False
+    freeze_all: False
+
+  foot_coord_backbone:
+    sam_version: "vit_b_on_sam_road"
+    is_load_pretrained: True
+    pretrained_model_path: "./checkpoints/footprint_detector.pth"
+    freeze_encoder: True
+    freeze_all: True
+
+  score:
+    params:
+      in_channels: 128
+  edge_score:
+    scale: 0.1
+    hidden_channels: 64
+
+  roof_prior:
+    load_pretrained: True
+    pretrained_model_path: "./checkpoints/roof_anchored_topology.pth"
+    freeze_all: True
+    sorted_nms_graph: 15
+    sinkhorn_iterations: 100
+    backbone:
+      sam_version: "vit_b_on_sam_road"
+      is_load_pretrained: True
+      pretrained_model_path: "./checkpoints/roof_detector.pth"
+      freeze_encoder: True
+    backbone2:
+      sam_version: "vit_b_on_sam_road"
+      is_load_pretrained: True
+      pretrained_model_path: "./checkpoints/roof_detector.pth"
+      freeze_encoder: True
+    nms: 320
+    gnn:
+      type: "edge_augmented_geometry_aware_graph_transformer"
+      edge_score:
+        scale: 0.1
+        hidden_channels: 64
+      graph_transformer_params:
+        vecnorm_type: "rms"
+        trainable_vecnorm: False
+        num_heads: 4
+        num_layers: 4
+        hidden_channels: 64
+        num_rbf: 6
+        rbf_type: "expnorm"
+        trainable_rbf: False
+        activation: "silu"
+        attn_activation: "silu"
+        cutoff: 1.5
+        max_num_neighbors: 100
+        vertex_type: "None"
+        add_loop: True
+        num_edge_samples: 16
+      output_params:
+        hidden_channels: 64
+      use_offset: False
+    score:
+      params:
+        in_channels: 128
+    offset:
+      correction_radius: 0.05
+
+  side_graph_transformer:
+    type: "roof_conditioned_side_graph_transformer"
+    num_edge_samples: 16
+    hidden_channels: 64
+    roof_block:
+      vecnorm_type: "rms"
+      trainable_vecnorm: False
+      num_heads: 4
+      num_layers: 1
+      hidden_channels: 64
+      num_rbf: 6
+      rbf_type: "expnorm"
+      trainable_rbf: False
+      activation: "silu"
+      attn_activation: "silu"
+      cutoff: 1.5
+      max_num_neighbors: 100
+      vertex_type: "None"
+    foot_block:
+      vecnorm_type: "rms"
+      trainable_vecnorm: False
+      num_heads: 4
+      num_layers: 1
+      hidden_channels: 64
+      num_rbf: 6
+      rbf_type: "expnorm"
+      trainable_rbf: False
+      activation: "silu"
+      attn_activation: "silu"
+      cutoff: 0.5
+      max_num_neighbors: 50
+      vertex_type: "None"
+    cross_layer_block:
+      vecnorm_type: "rms"
+      trainable_vecnorm: False
+      num_heads: 4
+      num_layers: 2
+      hidden_channels: 64
+      num_rbf: 6
+      rbf_type: "expnorm"
+      trainable_rbf: False
+      activation: "silu"
+      attn_activation: "silu"
+      cutoff: 1.5
+      max_num_neighbors: 200
+      vertex_type: "None"
+    output_params:
+      hidden_channels: 64
+
+train:
+  epochs: 300
+  lr: 0.001
+  weight_decay: 0.00001
+  max_grad_norm: 1.0
+  edge_aux:
+    weight: 0.1
+    pos_weight: 20.0
+    use_dust: False
+  lr_scheduler:
+    params:
+      mode: "min"
+      factor: 0.5
+      patience: 5
+
+metrics:
+  vertex_match_thresh: 15.0
+  edge_match_thresh: 10.0
+  rf_score_thresh: 0
+  roof_score_thresh: 0

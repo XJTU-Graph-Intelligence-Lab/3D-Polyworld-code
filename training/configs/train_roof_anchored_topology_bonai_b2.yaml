@@ -1,0 +1,94 @@
+# 顶部（屋顶）多边形预测：检测 + 拓扑连接 + 候选边辅助监督。
+# 启动：bash training/scripts/train_roof_anchored_topology_b2.sh
+experiment_name: "roof_anchored_topology_bonai_b2_m2"
+
+annotation: |
+  BONAI roof polygon prediction with grouped circular harmonics M=2 (B2).
+  Train one- and two-frequency directional states from scratch; initialize only
+  the two visual backbones from roof_detector.pth. Keep baseline edge supervision.
+
+data:
+  type: "raw"
+  # 图像位置为 cache_path/512images/<COCO file_name>。
+  cache_path: "./datasets/bonai"
+  train_data: "./datasets/bonai/coco/bonai_train_annotation_512_final.json"
+  exclude_train: "./datasets/bonai/raw_train_bad.txt"
+  val_data: "./datasets/bonai/coco/bonai_test_annotation_512_final.json"
+  batch_size: 4  # 每张 GPU 的 batch size；显存不足可改为 1 或 2。
+  max_corner_points: 320
+  dilation_kernel: 1
+  # 数据增强由 train_roof_anchored_topology.py 内的 A.Compose 定义。
+
+model:
+  # 不加载原来的一阶完整拓扑模型；B2 参数结构与其不兼容。
+  load_pretrained: False
+  backbone:
+    type: "SAMBackboneDetV2"
+    sam_version: "vit_b_on_sam_road"
+    is_load_pretrained: True
+    pretrained_model_path: "./checkpoints/roof_detector.pth"
+  backbone2:
+    type: "SAMBackboneDetV2"
+    sam_version: "vit_b_on_sam_road"
+    is_load_pretrained: True
+    pretrained_model_path: "./checkpoints/roof_detector.pth"
+  gnn:
+    # 保留原类型字符串供上层路由，以 implementation 选择新实现。
+    type: "edge_augmented_geometry_aware_graph_transformer"
+    implementation: "circular_harmonics_b2"
+    graph_transformer_params:
+      mmax: 2
+      eps_dir: 1.0e-8
+      vecnorm_type: "rms"
+      trainable_vecnorm: False
+      num_heads: 4
+      num_layers: 4
+      hidden_channels: 64
+      num_rbf: 6
+      rbf_type: "expnorm"
+      trainable_rbf: False
+      activation: "silu"
+      attn_activation: "silu"
+      cutoff: 1.5
+      max_num_neighbors: 100
+      vertex_type: "None"
+      add_loop: True
+      num_edge_samples: 16
+      edge_update_scale: 0.3
+    output_params:
+      hidden_channels: 64
+      mmax: 2
+    # 明确供 EdgeAugmentedRoofTopologyReasoner 读取。
+    edge_score:
+      scale: 0.3
+      hidden_channels: 64
+  score:
+    params:
+      in_channels: 128
+  nms: 320
+  nms2: 1000
+  sorted_nms_graph: 15
+  offset:
+    correction_radius: 0.05
+  sinkhorn_iterations: 100
+
+train:
+  epochs: 200
+  early_stop: 20
+  lr: 0.0001
+  optimizer: "Adam"
+  weight_decay: 0.00001
+  lr_scheduler:
+    type: "ReduceLROnPlateau"
+    params:
+      mode: "min"
+      factor: 0.5
+      patience: 5
+  loss:
+    type: "weight_BCEWithLogitsLoss"
+    params:
+      omega: 500
+    edge_aux:
+      weight: 0.1
+      pos_weight: 50.0
+      undirected: True

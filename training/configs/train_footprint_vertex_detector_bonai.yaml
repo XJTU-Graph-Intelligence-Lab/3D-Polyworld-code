@@ -1,0 +1,40 @@
+experiment_name: "footprint_vertex_detector_bonai"
+annotation: |
+  foot corner detection v2
+  multi-task supervision with footprint mask + corner binary + gaussian heatmap
+  stronger augmentation, better loss, pretrained encoder loading
+
+data:
+  type: "raw"
+  train_data: "./datasets/bonai/coco/bonai_train_annotation_512_final_simplified_angle160.json"
+  val_data: "./datasets/bonai/coco/bonai_test_annotation_512_final_simplified_angle160.json"
+  cache_path: "./datasets/bonai"
+  batch_size: 8
+  transform: True
+  gaussian_sigma: 3.0
+  num_workers: 4
+  exclude_train:
+  exclude_val:
+
+model:
+  backbone:
+    type: "SAMBackboneDetV2"
+    sam_version: "vit_b_on_sam_road"
+    pretrained_model_path: "./checkpoints/sam_encoder.pth"
+    freeze_encoder: False
+
+train:
+  epochs: 200
+  early_stop: 20
+  lr: 0.0005
+  weight_decay: 0.00001
+  lr_scheduler:
+    params:
+      mode: "min"
+      factor: 0.5
+      patience: 5
+  loss:
+    mask_weight: 1.0
+    corner_weight: 10.0
+    gaussian_weight: 10.0
+

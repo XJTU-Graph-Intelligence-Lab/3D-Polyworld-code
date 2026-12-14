@@ -1,0 +1,12 @@
+outputs/
+__pycache__/
+.pytest_cache/
+*.pyc
+*.out
+*.err
+*.log
+*.pth
+*.pt
+*.ckpt
+*.tfevents.*
+datasets/

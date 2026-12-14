@@ -1,0 +1,81 @@
+experiment_name: 'roof_anchored_topology_bonai'
+
+annotation: |
+  BONAI roof polygon connection training with EdgeUpdate-V5 auxiliary edge supervision.
+  The training entry should use training/train_roof_anchored_topology.py, which uses models/edge_augmented_roof_topology_reasoner.py.
+  Edge logits are supervised on candidate edges from edge_index using GT permutation labels.
+
+data:
+  type: "raw"
+  train_data: "./datasets/bonai/coco/bonai_train_annotation_512_final.json"
+  val_data: "./datasets/bonai/coco/bonai_test_annotation_512_final.json"
+  batch_size: 4
+  max_corner_points: 320
+  dilation_kernel: 1
+  transform: True
+
+model:
+  load_pretrained: False
+  backbone:
+    type: "SAMBackboneDetV2"
+    sam_version: 'vit_b_on_sam_road'
+    is_load_pretrained: True
+    pretrained_model_path: "./checkpoints/roof_detector.pth"
+  backbone2:
+    type: "SAMBackboneDetV2"
+    sam_version: 'vit_b_on_sam_road'
+    is_load_pretrained: True
+    pretrained_model_path: "./checkpoints/roof_detector.pth"
+  gnn:
+    type: "edge_augmented_geometry_aware_graph_transformer"
+    graph_transformer_params:
+        vecnorm_type: 'rms'
+        trainable_vecnorm: False
+        num_heads: 4
+        num_layers: 4
+        hidden_channels: 64
+        num_rbf: 6
+        rbf_type: "expnorm"
+        trainable_rbf: False
+        activation: "silu"
+        attn_activation: "silu"
+        cutoff: 1.5
+        max_num_neighbors: 100
+        vertex_type: "None"
+        add_loop: True
+        num_edge_samples: 16
+        edge_update_scale: 0.3
+    output_params:
+        hidden_channels: 64
+  edge_score:
+    scale: 0.3
+    hidden_channels: 64
+  score:
+    params:
+      in_channels: 128
+  nms: 320
+  nms2: 1000
+  offset:
+    correction_radius: 0.05
+  sinkhorn_iterations: 100
+
+train:
+  epochs: 200
+  early_stop: 20
+  lr: 0.001
+  optimizer: "Adam"
+  weight_decay: 0.00001
+  lr_scheduler:
+    type: "ReduceLROnPlateau"
+    params:
+      mode: "min"
+      factor: 0.5
+      patience: 5
+  loss:
+    type: "weight_BCEWithLogitsLoss"
+    params:
+      omega: 500
+    edge_aux:
+      weight: 0.1
+      pos_weight: 50.0
+      undirected: True

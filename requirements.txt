@@ -1,0 +1,12 @@
+torch
+torchvision
+numpy
+scipy
+opencv-python
+pyyaml
+python-box
+scikit-image
+pycocotools
+albumentations
+torch-geometric
+torch-scatter
