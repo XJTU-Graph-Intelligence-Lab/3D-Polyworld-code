@@ -195,7 +195,7 @@ def run(args):
         for sample_idx, data in enumerate(loader):
             if args.num_samples > 0 and sample_idx >= args.num_samples:
                 break
-            outputs = model(data) if args.use_gt_aligned_candidates else model.predict(data)
+            outputs = model(data)
             pred = collect_prediction(outputs, config)
             foot_edge_indices = _infer_foot_edge_indices(
                 pred["roof_edge_indices"], pred["side_pairs"]
