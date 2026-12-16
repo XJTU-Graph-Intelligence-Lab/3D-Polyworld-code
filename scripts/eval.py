@@ -24,32 +24,6 @@ def single_annotation(image_id, poly):
     _result["bbox"] = bounding_box_from_points(_result["segmentation"])
     return _result
 
-# def evaluate(dataloader,model,lossFunc,result_path,device):
-#     predictions = []
-#     with torch.no_grad():
-#         avg_val_loss = []
-#         for i, data in enumerate(dataloader):
-#             gt_corner_mask = torch.stack(data[8]).to(device)
-#             gt_permutation = torch.stack(data[3]).to(device)
-#             idx = torch.stack(data[10]).to(device)
-
-#             vertex_mask,sinkhorn_scores,poly= model.module.evaluation(data)
-#             l_det = lossFunc(vertex_mask.squeeze(1), gt_corner_mask)
-#             l_match = -torch.mean(torch.masked_select(sinkhorn_scores, gt_permutation == 1))
-#             loss = l_det + l_match
-#             for i, pp in enumerate(poly):
-#                 # print(idx[i])
-#                 for p in pp:
-#                     predictions.append(single_annotation(idx[i], [p]))
-
-#             avg_val_loss.append(loss.item())
-
-#         avg_val_loss = np.mean(avg_val_loss)
-#     fp = open(result_path, "w")
-#     fp.write(json.dumps(predictions))
-#     fp.close()
-#     return avg_val_loss
-
 def evaluate(dataloader,model,lossFunc,result_path,device):
     predictions = []
     with torch.no_grad():
